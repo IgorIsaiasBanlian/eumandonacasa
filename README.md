@@ -11,23 +11,24 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0--only-2563eb" alt="Licença GPL-3.0-only"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-4.0-16a34a" alt="Versão 4.0">
-  <img src="https://img.shields.io/badge/Arduino-Uno%20%7C%20Mega-00878f?logo=arduino&logoColor=white" alt="Arduino Uno ou Mega">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-5.0-16a34a" alt="Versão 5.0">
+  <img src="https://img.shields.io/badge/Arduino-Uno-00878f?logo=arduino&logoColor=white" alt="Arduino Uno">
   <img src="https://img.shields.io/badge/Ethernet-W5100-475569" alt="Shield Ethernet W5100">
 </p>
 
 <p align="center">
-  <img src="docs/imagens/demo.gif" width="720" alt="Demonstração: login, ligar o relé Quarto, salvar um agendamento e trocar para o tema escuro">
+  <img src="docs/imagens/demo.gif" width="720" alt="Demonstração: login, ligar a Garagem, agendar o Quarto e trocar para o tema escuro">
 </p>
 
 ## Recursos
 
-- **Dois relés** ("Quarto" e "Garagem"), em modo liga/desliga ou pulso.
-- **Agendamento diário** por relé, inclusive atravessando a meia-noite. A agenda fica na EEPROM e sobrevive a quedas de energia.
+- **De 1 a 8 relés**, cada um em modo liga/desliga ou pulso (portão, campainha).
+- **Agendamento diário** por relé, inclusive atravessando a meia-noite. A agenda sobrevive a quedas de energia.
 - **Hora automática** pelos servidores do NTP.br, com o relógio do navegador como reserva.
-- **Login** exigido em todos os comandos.
+- **Login sem enviar a senha:** cada comando é assinado e não pode ser reaproveitado por quem escuta a rede.
+- **Acesso de dentro e de fora de casa**, direto pelo navegador.
+- **Recuperação automática:** se algo travar, a placa reinicia sozinha e os relés voltam como estavam.
 - **Interface responsiva**, com tema claro e escuro.
-- **Funciona na rede local**, sem depender de servidor externo.
 
 ## Telas
 
@@ -41,11 +42,11 @@
 
 ## O que você precisa
 
-- Arduino **Uno** ou **Mega**
+- Arduino **Uno** (o mesmo código também compila no Mega)
 - Shield Ethernet com chip **W5100**
-- Dois módulos relé de 5 V acionados em **nível alto**
+- Módulos relé de 5 V, um por aparelho
 - Cabo de rede até o roteador
-- [Arduino IDE](https://www.arduino.cc/en/software)
+- [Arduino IDE](https://www.arduino.cc/en/software) com a biblioteca **Ethernet** 2.0 ou mais nova
 
 ### Ligações
 
@@ -53,16 +54,13 @@
 | --- | --- |
 | D8 | Entrada do relé **Quarto** |
 | D9 | Entrada do relé **Garagem** |
-| 5V | VCC dos dois módulos |
-| GND | GND dos dois módulos |
+| 5V | VCC dos módulos |
+| GND | GND dos módulos |
 
-O shield Ethernet usa os pinos D10 a D13 no Uno e D10 e D50 a D52 no Mega. Deixe-os livres, assim como o D4, que é do cartão SD.
+O shield Ethernet usa os pinos D4 e D10 a D13 (no Mega, D4, D10 e D50 a D53). Deixe-os livres.
 
 > [!WARNING]
 > Os contatos do relé podem chavear 127/220 V. Desligue o disjuntor antes de mexer na fiação, respeite a corrente máxima do módulo e, se não tiver experiência com rede elétrica, chame um eletricista.
-
-> [!NOTE]
-> Muitos módulos à venda são acionados em nível **baixo**. Com eles, o relé funciona invertido: liga quando a página mostra "Desligado".
 
 ## Instalação
 
@@ -72,113 +70,158 @@ O shield Ethernet usa os pinos D10 a D13 no Uno e D10 e D50 a D52 no Mega. Deixe
    git clone https://github.com/IgorIsaiasBanlian/eumandonacasa.git
    ```
 
-2. Abra `TrueExpert_RemoteAutomation_V4.ino` no Arduino IDE. Se o IDE pedir para criar uma pasta com o nome do sketch, aceite.
-3. Ajuste a [rede](#configuração) e **[troque a senha](#trocar-usuário-e-senha)**.
-4. Escolha a placa e a porta em **Ferramentas** e clique em **Carregar**. Se faltar a biblioteca **Ethernet**, instale-a pelo Gerenciador de Bibliotecas.
-5. Abra o Monitor Serial em 9600 baud. O endereço aparece na inicialização.
-6. Acesse `http://192.168.1.99` (ou o IP que você configurou) no navegador.
+2. Na pasta `TrueExpert_RemoteAutomation_V5`, copie `segredos.exemplo.h` com o nome **`segredos.h`**.
+3. Abra o `segredos.h`, **troque a senha** e ajuste a rede.
+4. Abra `TrueExpert_RemoteAutomation_V5.ino` no Arduino IDE, escolha a placa e a porta em **Ferramentas** e clique em **Carregar**.
+5. Acesse `http://192.168.1.99` (ou o IP que você configurou). O endereço também aparece no Monitor Serial, em 9600 baud.
 
-O usuário e a senha de fábrica são `admin` e `senha123`. Eles são públicos, então servem só para o primeiro teste.
+O sketch não compila com a senha de exemplo nem com a antiga `senha123`. O `segredos.h` está no `.gitignore`, então não vai para o GitHub se você usar o Git. Se enviar arquivos pelo site, deixe-o de fora.
+
+### Vindo da V4
+
+A agenda salva é mantida. Mude só a senha e a rede no `segredos.h`, e os nomes e pinos na tabela de relés. Quem automatizou comandos pela URL precisa adotar a [nova API](#api-http).
 
 ## Configuração
 
-Tudo fica no início do arquivo `.ino`:
+### `segredos.h`
+
+| Constante | Exemplo | Para que serve |
+| --- | --- | --- |
+| `USUARIO`, `SENHA` | `admin`, *a sua* | Login. Mínimo de 8 caracteres; use 12 ou mais se for acessar de fora |
+| `REDE_IP` | `192, 168, 1, 99` | IP fixo do Arduino |
+| `REDE_GATEWAY` | `192, 168, 1, 1` | IP do roteador, necessário para a hora e o acesso externo |
+| `REDE_MASCARA` | `255, 255, 255, 0` | Máscara da rede |
+| `REDE_PORTA` | `80` | Porta da página |
+| `REDE_MAC` | `0x90, 0xA2, ...` | Endereço físico, único por aparelho na rede |
+
+### Relés
+
+Cada relé é uma linha no início do `.ino`. Para ter mais um, acrescente uma linha; a página se ajusta sozinha:
+
+```cpp
+static const Rele RELES[] PROGMEM = {
+  { 8, MODO_TOGGLE, "Quarto"  },
+  { 9, MODO_TOGGLE, "Garagem" },
+  { 7, MODO_PULSE,  "Portão"  },
+};
+```
 
 | Constante | Padrão | Para que serve |
 | --- | --- | --- |
-| `IP_ADDR` | `192.168.1.99` | IP fixo do Arduino |
-| `GATEWAY` | `192.168.1.1` | IP do roteador, necessário para acertar a hora |
-| `SUBNET` | `255.255.255.0` | Máscara da rede |
-| `HTTP_PORT` | `80` | Porta da página |
-| `MAC_ADDR` | `90:A2:DA:00:9B:36` | Endereço físico, único por aparelho na rede |
-| `LABEL_2`, `LABEL_3` | `Quarto`, `Garagem` | Nomes exibidos (até 19 bytes) |
-| `PIN_RELE_2`, `PIN_RELE_3` | `8`, `9` | Pinos dos relés |
-| `MODO_RELE_2`, `MODO_RELE_3` | `MODO_TOGGLE` | `MODO_PULSE` para portões e campainhas |
+| `NIVEL_LIGADO` | `HIGH` | Use `LOW` se o seu módulo liga em nível baixo (relé funcionando invertido) |
 | `PULSE_MS` | `200` | Duração do pulso, em milissegundos |
 | `FUSO_SEGUNDOS` | `-3 h` | Fuso horário (Brasília) |
-| `DEBUG_SERIAL` | `1` | `0` desliga o Monitor Serial e libera cerca de 2 KB |
-
-### Trocar usuário e senha
-
-1. Abra o console do navegador (F12) e cole o código abaixo com os seus dados:
-
-   ```js
-   function xorCifrar(t, k) {
-     let s = [];
-     for (let i = 0; i < t.length; i++) s.push(t.charCodeAt(i) ^ k.charCodeAt(i % k.length));
-     return btoa(String.fromCharCode(...s));
-   }
-   xorCifrar("seuUsuario:suaSenha", "TrueExpert2026#");
-   ```
-
-2. Copie o resultado para `TOKEN_ARDUINO` no `.ino`, apague o comentário com a senha ao lado e carregue de novo.
-
-Use letras sem acento, números e símbolos comuns, com até 30 caracteres somando usuário e senha. Não publique o arquivo com o seu token.
+| `DEBUG_SERIAL` | `1` | `0` desliga o Monitor Serial e economiza memória |
+| `USAR_WATCHDOG` | `1` | `0` desliga o reinício automático em caso de travamento |
 
 ### Memória
 
 | Placa | Flash usada | RAM estática |
 | --- | --- | --- |
-| Uno | 31.392 de 32.256 bytes (97%) | 775 de 2.048 bytes |
-| Uno, com `DEBUG_SERIAL 0` | 29.346 de 32.256 bytes (91%) | 600 de 2.048 bytes |
-| Mega | 32.320 de 253.952 bytes (13%) | 811 de 8.192 bytes |
+| Uno | 28.828 de 32.256 bytes (89%) | 784 de 2.048 bytes |
+| Uno, com `DEBUG_SERIAL 0` | 27.346 de 32.256 bytes (85%) | 601 de 2.048 bytes |
+| Mega | 29.752 de 253.952 bytes (12%) | 820 de 8.192 bytes |
 
-Medido com avr-gcc 7.3 e a biblioteca Ethernet 2.0.2. Se faltar espaço no Uno, mude `DEBUG_SERIAL` para `0`.
+Medido com avr-gcc 7.3 e a biblioteca Ethernet 2.0.2. Com 8 relés, o Uno usa cerca de 90% da flash.
+
+## Acesso de fora de casa
+
+1. No roteador, crie um redirecionamento de porta TCP: por exemplo, a porta externa **8080** para `192.168.1.99`, porta **80**.
+2. Descubra o seu IP público ou configure um DNS dinâmico no roteador, para não depender de um IP que muda.
+3. Pelo 4G do celular, acesse `http://seu-endereco:8080`.
+
+Se não abrir, a sua operadora pode usar CGNAT, em que várias casas dividem o mesmo IP. Peça a ela um IP público.
+
+> [!TIP]
+> Se o seu roteador oferecer VPN (WireGuard, por exemplo), prefira esse caminho: ele criptografa tudo e não deixa a porta exposta. É uma recomendação, não uma exigência.
+
+## Segurança
+
+O Uno não tem memória para HTTPS. A V5 compensa parte disso:
+
+| Situação | V4 | V5 |
+| --- | --- | --- |
+| Alguém captura o tráfego | Recupera a senha | Não vê a senha; pode tentar adivinhá-la se for fraca |
+| Repetir um comando capturado | Funciona | Recusado |
+| Tentar várias senhas | Sem limite | 5 erros por endereço e depois 1 tentativa a cada 30 s |
+| Conexões paradas ou lentas | Travam a placa | São encerradas |
+
+O que ela **não** resolve:
+
+- O estado dos relés e a agenda trafegam sem criptografia.
+- Quem controla a rede no caminho (um Wi-Fi público malicioso, por exemplo) pode adulterar a página e roubar a senha. Para esse risco, só a VPN protege.
+
+Use uma senha longa e que você não usa em outro lugar. As versões 2.1 e 3 aceitam comandos **sem login**: não as exponha à internet.
 
 ## Como funciona
 
 ```mermaid
 flowchart LR
-    N["Navegador"] <-- "HTTP com token" --> A["Arduino + W5100"]
+    N["Navegador"] <-- "comandos assinados" --> A["Arduino + W5100"]
     T["NTP.br"] -- "hora" --> A
     A <-- "agenda" --> E[("EEPROM")]
     A -- "D8" --> Q["Relé Quarto"]
     A -- "D9" --> G["Relé Garagem"]
 ```
 
-- Ao ligar, o Arduino carrega a agenda da EEPROM e busca a hora por NTP. Se estiver dentro de um período agendado, liga o relé.
-- O estado ligado manualmente **não** é salvo: depois de uma queda de energia, os relés voltam desligados.
-- Alterar ou desativar uma agenda não muda o relé na hora. Ela só age nos horários marcados.
+- **Queda de energia:** os relés voltam desligados. Assim que a hora é acertada, liga os que estão dentro de um período agendado.
+- **Reset pelo botão ou por travamento:** os relés voltam como estavam.
+- **Salvar uma agenda** já dentro do período liga o relé na hora. Ao desativar uma agenda com o relé ligado, a página pergunta se deve desligá-lo.
+- **Sem internet:** a página continua funcionando na rede local, e o navegador fornece a hora.
 
 ### API HTTP
 
-Todas as rotas usam `GET` e, exceto a página e o login, exigem `&k=<token>` no fim.
+Todas as rotas usam `GET` e respondem em JSON (menos a página).
 
 | Rota | O que faz |
 | --- | --- |
 | `/` | Entrega a página |
-| `/?auth=<token>` | Confere o login (`200` ou `401`) |
+| `/?n` | Devolve a sessão `n`, o relógio `c` e o último instante aceito `u` |
 | `/?status` | Estado dos relés, hora e agendas |
-| `/?l2`, `/?d2` | Liga ou desliga o Quarto |
-| `/?l3`, `/?d3` | Liga ou desliga a Garagem |
-| `/?s2=1-1830-2300` | Agenda o Quarto: ativa, liga 18:30, desliga 23:00 |
-| `/?s3=0-1800-2300` | O mesmo para a Garagem (aqui, desativada) |
-| `/?ts=<epoch>` | Acerta a hora, se o NTP ainda não tiver acertado |
+| `/?l1`, `/?d1` | Liga ou desliga o relé 1 (e assim por diante) |
+| `/?s1=1-1830-2300` | Agenda o relé 1: ativa, liga 18:30, desliga 23:00 |
+| `/?t=<epoch>` | Acerta a hora, se o NTP não estiver funcionando |
 
-Exemplo de resposta do `/?status`:
+Da terceira linha em diante, o comando precisa terminar com `&n=<sessão>&c=<instante>&k=<assinatura>`. A chave é o SHA-256 de `usuario:senha`, reaplicado até somar 256 vezes. A assinatura são os 32 primeiros dígitos hexadecimais do HMAC-SHA256 de `sessão:instante:comando`.
 
-```text
-E2:1,E3:0;T=19:24:07;F=2;A2=1-1830-2300;A3=0-1800-2300
+Para usar em scripts, há um exemplo pronto:
+
+```bash
+python3 ferramentas/comando.py http://192.168.1.99 admin l1
 ```
 
-`E` é o estado de cada relé, `T` a hora, `F` a origem dela (0 nenhuma, 1 navegador, 2 NTP) e `A` a agenda.
+| Código | Significado |
+| --- | --- |
+| `200` | Feito; a resposta traz o estado atual |
+| `400` | Comando inválido |
+| `401` | Usuário ou senha incorretos |
+| `409` | Sessão ou instante vencidos; a resposta traz os novos |
+| `429` | Muitos erros deste endereço; aguarde 30 segundos |
 
-## Segurança
+## Estrutura do repositório
 
-> [!CAUTION]
-> Não abra a porta deste projeto para a internet. Para acessar de fora de casa, use uma VPN no roteador (WireGuard, por exemplo).
+| Pasta | Conteúdo |
+| --- | --- |
+| `TrueExpert_RemoteAutomation_V5/` | Versão atual |
+| `TrueExpert_RemoteAutomation_V4/`, `..._V3/`, `RoboCore_Remote_AutomationV2_1/` | Versões anteriores |
+| `ferramentas/` | Página em HTML legível, gerador do `pagina.h` e cliente de linha de comando |
+| `testes/` | Testes da agenda, da hora e da assinatura, que rodam no PC |
+| `docs/imagens/` | Imagens deste README |
 
-- A conexão é HTTP, sem criptografia. O XOR do login apenas disfarça a senha: quem capturar o tráfego consegue recuperá-la.
-- O token é fixo e não há bloqueio por tentativas erradas.
-- As versões 2.1 e 3 aceitam comandos **sem login**. Use a 4.
+Para mudar a página, edite `ferramentas/pagina.html` e rode `python3 ferramentas/gerar_pagina.py`. Para testar a lógica:
+
+```bash
+g++ -std=gnu++11 -o teste testes/teste_logica.cpp && ./teste
+```
 
 ## Versões
 
-| Versão | Arquivo | Destaques |
-| --- | --- | --- |
-| **4.0** (atual) | `TrueExpert_RemoteAutomation_V4.ino` | Agendamento, hora por NTP, token em todos os comandos |
-| 3.0 | `TrueExpert_RemoteAutomation_V3.ino` | Interface nova embutida no Arduino, login, tema escuro |
-| 2.1 (legado) | `RoboCore_Remote_AutomationV2_1.ino` | Base original, com CSS, JS e imagens hospedados à parte |
+| Versão | Destaques |
+| --- | --- |
+| **5.0** (atual) | Comandos assinados, até 8 relés, recuperação de travamentos, agenda mais confiável, página comprimida |
+| 4.0 | Agendamento, hora por NTP, token em todos os comandos |
+| 3.0 | Interface nova embutida no Arduino, login, tema escuro |
+| 2.1 (legado) | Base original, com CSS, JS e imagens hospedados à parte |
 
 ## Contribuindo
 
@@ -190,4 +233,4 @@ Copyright © 2026 Igor Isaias Banlian.
 
 Distribuído exclusivamente sob a **GNU General Public License, versão 3** (`GPL-3.0-only`). Você pode usar, estudar, modificar e redistribuir, desde que mantenha a mesma licença e ofereça o código-fonte. Não há garantia de nenhum tipo. O texto completo está em [LICENSE](LICENSE).
 
-**Exceção:** os arquivos da versão 2.1 (`RoboCore_Remote_AutomationV2_1.ino`, `RemoteAutomationV2.0.css`, `RemoteAutomationV2.0.js`, `PoweredBy_RoboCore_small.png`, `modulo_rele.png` e `modulo_rele_on.png`) vêm do projeto de exemplo da [RoboCore](https://www.robocore.net) ou derivam dele. Os direitos são dos respectivos autores, e a GPL acima não se aplica a eles.
+**Exceção:** os arquivos da pasta `RoboCore_Remote_AutomationV2_1/` vêm do projeto de exemplo da [RoboCore](https://www.robocore.net) ou derivam dele. Os direitos são dos respectivos autores, e a GPL acima não se aplica a eles.

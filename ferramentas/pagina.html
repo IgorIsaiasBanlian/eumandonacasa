@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<!--
+  Eu Mando na Casa V5: página servida pelo Arduino.
+  Copyright (C) 2026 Igor Isaias Banlian
+  SPDX-License-Identifier: GPL-3.0-only
+
+  Depois de editar, rode:  python3 ferramentas/gerar_pagina.py
+  Ele comprime este arquivo e atualiza TrueExpert_RemoteAutomation_V5/pagina.h
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eu Mando na Casa</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f0f4f8;--surface:#fff;--border:#d1d9e0;--txt:#1a2332;--txt2:#4a5568;--accent:#2563eb;--accent-h:#1d4ed8;--off:rgba(100,116,139,.1);--ind-on:#16a34a;--ind-off:#94a3b8;--erro:#dc2626;--shadow:0 2px 12px rgba(0,0,0,.08);--radius:14px;--font:'Inter',system-ui,sans-serif}
+[data-theme=dark]{--bg:#0f172a;--surface:#1e293b;--border:#334155;--txt:#f1f5f9;--txt2:#94a3b8;--accent:#3b82f6;--accent-h:#2563eb;--off:rgba(148,163,184,.08);--ind-on:#22c55e;--ind-off:#475569;--erro:#f87171;--shadow:0 2px 16px rgba(0,0,0,.4);color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--txt);font-family:var(--font);min-height:100vh;transition:background .3s,color .3s}
+button,input{font-family:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#login{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+#login form{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:36px 32px;width:100%;max-width:380px;box-shadow:var(--shadow)}
+#login h1{font-size:1.35rem;font-weight:700;margin-bottom:6px;text-align:center}
+#login p{font-size:.85rem;color:var(--txt2);text-align:center;margin-bottom:28px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.field label{font-size:.8rem;font-weight:600;color:var(--txt2);letter-spacing:.04em;text-transform:uppercase}
+.field input{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:1rem;color:var(--txt)}
+.btn{width:100%;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px;font-size:.95rem;font-weight:600;cursor:pointer;transition:background .2s}
+.btn:hover{background:var(--accent-h)}
+.btn:disabled{opacity:.6;cursor:default}
+#login-erro{color:var(--erro);font-size:.82rem;text-align:center;margin-top:10px;min-height:18px}
+#painel{display:flex;flex-direction:column;min-height:100vh}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:10;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.05rem}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.lado{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.icone{background:none;border:1px solid var(--border);border-radius:8px;width:36px;height:36px;cursor:pointer;color:var(--txt2);font-size:1rem;display:flex;align-items:center;justify-content:center}
+.icone:hover{border-color:var(--accent);color:var(--accent)}
+#relogio{font-size:.85rem;font-weight:600;color:var(--txt2);font-variant-numeric:tabular-nums}
+#relogio.ruim{color:var(--erro)}
+#aviso{background:var(--erro);color:#fff;text-align:center;font-size:.85rem;font-weight:600;padding:9px 16px}
+[data-theme=dark] #aviso{color:#1a0606}
+main{flex:1;padding:24px 20px;max-width:680px;width:100%;margin:0 auto}
+h2{font-size:1rem;font-weight:600;color:var(--txt2);letter-spacing:.06em;text-transform:uppercase;margin-bottom:16px}
+#cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.fora #cards{opacity:.55}
+.card{min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);transition:border-color .2s}
+.card.on{border-color:var(--accent)}
+.topo{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px}
+.topo h3{font-weight:600;font-size:1rem}
+.st{font-size:.78rem;color:var(--txt2);margin-top:4px}
+.ind{width:10px;height:10px;border-radius:50%;background:var(--ind-off);transition:background .3s}
+.on .ind{background:var(--ind-on);box-shadow:0 0 6px var(--ind-on)}
+.tg{appearance:none;-webkit-appearance:none;width:48px;height:26px;border-radius:13px;cursor:pointer;background:var(--off);border:1px solid var(--border);position:relative;transition:background .25s,border-color .25s}
+.tg::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .25s}
+.tg:checked{background:var(--accent);border-color:var(--accent)}
+.tg:checked::after{transform:translateX(22px)}
+.agenda{margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
+.agenda>label{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:.78rem;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.05em}
+.horas{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:12px}
+.horas label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:.75rem;color:var(--txt2)}
+.horas input{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;font-size:.95rem;color:var(--txt);min-width:0;width:100%}
+.msg{font-size:.75rem;color:var(--txt2);margin-top:6px;min-height:16px;text-align:center}
+footer{padding:16px 20px;text-align:center;font-size:.75rem;color:var(--txt2);border-top:1px solid var(--border)}
+@media(max-width:380px){header{padding:0 14px}main{padding:20px 14px}.card{padding:18px}}
+</style>
+</head>
+<body>
+
+<div id="login">
+<form id="form">
+<h1>&#128274; Automação</h1>
+<p>Eu Mando na Casa &mdash; v5.0</p>
+<div class="field"><label for="usuario">Usuário</label><input id="usuario" autocomplete="username" autocapitalize="none" placeholder="seu usuário" required></div>
+<div class="field"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" placeholder="sua senha" required></div>
+<button class="btn" id="entrar">Entrar</button>
+<div id="login-erro" role="alert"></div>
+</form>
+</div>
+
+<div id="painel" hidden>
+<header>
+<div class="brand"><span class="dot"></span>Eu Mando na Casa</div>
+<div class="lado">
+<span id="relogio">--:--</span>
+<button class="icone" id="tema" aria-label="Alternar tema"></button>
+<button class="icone" id="sair" aria-label="Sair" title="Sair">&#10148;</button>
+</div>
+</header>
+<div id="aviso" role="status" hidden></div>
+<main><h2>Dispositivos</h2><div id="cards"></div></main>
+<footer>Eu Mando na Casa &mdash; True eXpert Automação Residencial</footer>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ---------- SHA-256 e HMAC ----------
+   O navegador só oferece crypto.subtle em HTTPS, por isso a conta é feita aqui. */
+const K = '428a2f9871374491b5c0fbcfe9b5dba53956c25b59f111f1923f82a4ab1c5ed5d807aa9812835b01243185be550c7dc372be5d7480deb1fe9bdc06a7c19bf174e49b69c1efbe47860fc19dc6240ca1cc2de92c6f4a7484aa5cb0a9dc76f988da983e5152a831c66db00327c8bf597fc7c6e00bf3d5a7914706ca63511429296727b70a852e1b21384d2c6dfc53380d13650a7354766a0abb81c2c92e92722c85a2bfe8a1a81a664bc24b8b70c76c51a3d192e819d6990624f40e3585106aa07019a4c1161e376c082748774c34b0bcb5391c0cb34ed8aa4a5b9cca4f682e6ff3748f82ee78a5636f84c878148cc7020890befffaa4506cebbef9a3f7c67178f2'.match(/.{8}/g).map(x => parseInt(x, 16));
+const utf8 = t => [...new TextEncoder().encode(t)];
+const hex = b => b.map(x => x.toString(16).padStart(2, '0')).join('');
+const deHex = t => t.match(/../g).map(x => parseInt(x, 16));
+
+function sha256(msg) {
+  const rot = (x, n) => x >>> n | x << 32 - n;
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const m = msg.concat(0x80);
+  while (m.length % 64 !== 60) m.push(0);
+  if (msg.length % 64 > 55 && msg.length % 64 < 60) for (let i = 0; i < 64; i++) m.push(0);
+  for (let s = 24; s >= 0; s -= 8) m.push(msg.length * 8 >>> s & 255);
+  for (let p = 0; p < m.length; p += 64) {
+    const w = [], v = h.slice();
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) w[i] = m[p + 4 * i] << 24 | m[p + 4 * i + 1] << 16 | m[p + 4 * i + 2] << 8 | m[p + 4 * i + 3];
+      else {
+        const a = w[i - 15], b = w[i - 2];
+        w[i] = w[i - 16] + w[i - 7] + (rot(a, 7) ^ rot(a, 18) ^ a >>> 3) + (rot(b, 17) ^ rot(b, 19) ^ b >>> 10) | 0;
+      }
+      const t1 = v[7] + (rot(v[4], 6) ^ rot(v[4], 11) ^ rot(v[4], 25)) + (v[4] & v[5] ^ ~v[4] & v[6]) + K[i] + w[i] | 0;
+      const t2 = (rot(v[0], 2) ^ rot(v[0], 13) ^ rot(v[0], 22)) + (v[0] & v[1] ^ v[0] & v[2] ^ v[1] & v[2]) | 0;
+      v.pop(); v.unshift(t1 + t2 | 0); v[4] = v[4] + t1 | 0;
+    }
+    v.forEach((x, i) => { h[i] = h[i] + x | 0; });
+  }
+  return h.flatMap(x => [x >>> 24, x >>> 16 & 255, x >>> 8 & 255, x & 255]);
+}
+function hmac(chave, texto) {
+  const bloco = x => Array.from({length: 64}, (_, i) => (chave[i] || 0) ^ x);
+  return hex(sha256(bloco(0x5c).concat(sha256(bloco(0x36).concat(utf8(texto))))));
+}
+function derivarChave(usuario, senha) {
+  let k = utf8(usuario + ':' + senha);
+  for (let i = 0; i < 256; i++) k = sha256(k);
+  return k;
+}
+
+/* ---------- Conversa com o Arduino ----------
+   A senha nunca sai do navegador. Cada comando leva a sessão do Arduino (n), o
+   instante (c) e a assinatura dos dois com o comando (k): capturar um pedido na
+   rede não revela a senha nem permite repeti-lo. */
+let chave = null, srv = null, ultimo = 0, fila = Promise.resolve();
+
+class Recusa extends Error {}
+
+async function pedir(url) {
+  const corte = new AbortController(), t = setTimeout(() => corte.abort(), 10000);
+  try {
+    const r = await fetch(url, {signal: corte.signal, cache: 'no-store'});
+    return {codigo: r.status, corpo: await r.json()};
+  } finally { clearTimeout(t); }
+}
+function acertar(j) { srv = {n: j.n, c: j.c, t: performance.now()}; ultimo = 0; }
+
+async function enviar(cmd) {
+  for (let i = 0; i < 4; i++) {
+    if (!srv) acertar((await pedir('/?n')).corpo);
+    const c = Math.max(Math.floor(srv.c + performance.now() - srv.t), ultimo + 1);
+    ultimo = c;
+    const k = hmac(chave, srv.n + ':' + c + ':' + cmd).slice(0, 32);
+    const r = await pedir('/?' + cmd + '&n=' + srv.n + '&c=' + c + '&k=' + k);
+    if (r.codigo === 409) {
+      /* Arduino reiniciou ou outro aparelho passou na frente: acerta e tenta de novo.
+         Se ele já tinha executado este pedido, só consulta o estado. */
+      if (r.corpo.n === srv.n && r.corpo.u === c) cmd = 'status';
+      acertar(r.corpo);
+      continue;
+    }
+    if (r.codigo === 401) throw new Recusa('Usuário ou senha incorretos.');
+    if (r.codigo === 429) throw new Error('Muitas tentativas erradas. Aguarde 30 segundos.');
+    if (r.codigo !== 200) throw new Error('Pedido recusado pelo dispositivo.');
+    return r.corpo;
+  }
+  throw new Error('O dispositivo está ocupado. Tente de novo.');
+}
+/* Um pedido por vez: o Arduino só tem quatro conexões */
+function api(cmd) {
+  const p = fila.then(() => enviar(cmd));
+  fila = p.catch(() => {});
+  return p;
+}
+const textoErro = e => e instanceof TypeError || e.name === 'AbortError' || e instanceof SyntaxError
+  ? 'Sem conexão com o dispositivo.' : e.message;
+
+/* ---------- Login ---------- */
+function guardar(area, nome, valor) {
+  try { valor === null ? area().removeItem(nome) : area().setItem(nome, valor); } catch (e) {}
+}
+function ler(area, nome) { try { return area().getItem(nome); } catch (e) { return null; } }
+const sessao = () => sessionStorage, local = () => localStorage;
+
+function sair(msg) {
+  chave = null;
+  clearTimeout(ciclo);
+  guardar(sessao, 'chave', null);
+  $('painel').hidden = true;
+  $('login').hidden = false;
+  $('senha').value = '';
+  $('login-erro').textContent = msg || '';
+  $('cards').textContent = '';
+  cards = [];
+}
+function entrar() { $('login').hidden = true; $('painel').hidden = false; }
+
+$('form').onsubmit = async ev => {
+  ev.preventDefault();
+  $('entrar').disabled = true;
+  $('login-erro').textContent = '';
+  try {
+    chave = derivarChave($('usuario').value.trim(), $('senha').value);
+    const j = await api('status');
+    guardar(sessao, 'chave', hex(chave));
+    $('senha').value = '';
+    entrar(); mostrar(j); agendar();
+  } catch (e) { chave = null; $('login-erro').textContent = textoErro(e); }
+  $('entrar').disabled = false;
+};
+$('sair').onclick = () => sair();
+
+/* ---------- Painel ---------- */
+let cards = [], ciclo = 0, envioHora = 0;
+
+function aviso(texto) {
+  $('aviso').hidden = !texto;
+  $('aviso').textContent = texto || '';
+  $('painel').classList.toggle('fora', !!texto);
+}
+function falhou(e) {
+  if (e instanceof Recusa) sair('Sessão recusada pelo dispositivo. Faça login novamente.');
+  else aviso(textoErro(e));
+}
+function agendar() { clearTimeout(ciclo); ciclo = setTimeout(atualizar, 5000); }
+async function atualizar() {
+  if (!chave || document.hidden) return;
+  try { mostrar(await api('status')); } catch (e) { falhou(e); }
+  if (chave) agendar();
+}
+document.addEventListener('visibilitychange', atualizar);
+
+function novo(tag, props, ...filhos) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...filhos);
+  return e;
+}
+const soma1 = hhmm => {
+  const t = (+hhmm.slice(0, 2) * 60 + +hhmm.slice(3) + 1) % 1440;
+  return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+};
+
+function criarCard(r, i) {
+  const pulso = r.m === 1, id = i + 1, c = {pulso, sujo: false, e: 0};
+  c.st = novo('div', {className: 'st'});
+  c.acao = pulso
+    ? novo('button', {className: 'btn', textContent: 'Acionar'})
+    : novo('input', {type: 'checkbox', className: 'tg'});
+  if (!pulso) c.acao.setAttribute('aria-label', 'Ligar ' + r.n);
+  c.ativa = novo('input', {type: 'checkbox', className: 'tg'});
+  c.lig = novo('input', {type: 'time', required: true});
+  c.des = novo('input', {type: 'time', required: true});
+  c.msg = novo('div', {className: 'msg'});
+  c.msg.setAttribute('role', 'status');
+  const salvar = novo('button', {className: 'btn', textContent: 'Salvar'});
+  const horas = novo('div', {className: 'horas'}, novo('label', {}, pulso ? 'Acionar às' : 'Ligar', c.lig));
+  if (!pulso) horas.append(novo('label', {}, 'Desligar', c.des));
+  c.el = novo('div', {className: 'card'},
+    novo('div', {className: 'topo'},
+      novo('div', {}, novo('h3', {textContent: r.n}), c.st), novo('span', {className: 'ind'})),
+    c.acao,
+    novo('div', {className: 'agenda'}, novo('label', {}, 'Agendamento', c.ativa), horas, salvar, c.msg));
+
+  c.acao.onclick = async () => {
+    const ligar = pulso || c.acao.checked;
+    c.acao.disabled = true;
+    try {
+      mostrar(await api((ligar ? 'l' : 'd') + id));
+      if (pulso) recado(c, 'Acionado \u2713');
+    } catch (e) {
+      if (!pulso) c.acao.checked = c.e === 1;      /* volta ao estado real */
+      falhou(e);
+    }
+    c.acao.disabled = false;
+  };
+  [c.ativa, c.lig, c.des].forEach(x => { x.oninput = () => { c.sujo = true; c.msg.textContent = 'Alterações não salvas'; }; });
+  salvar.onclick = async () => {
+    const l = c.lig.value, d = pulso && l ? soma1(l) : c.des.value;
+    if (!l || !d) { recado(c, 'Preencha os horários.'); return; }
+    if (l === d) { recado(c, 'Ligar e desligar não podem ser iguais.'); return; }
+    salvar.disabled = true;
+    try {
+      const ativa = c.ativa.checked;
+      let j = await api('s' + id + '=' + (ativa ? 1 : 0) + '-' + l.replace(':', '') + '-' + d.replace(':', ''));
+      c.sujo = false;
+      if (c.eraAtiva && !ativa && j.r[i].e === 1 && confirm('"' + r.n + '" está ligado e não vai mais desligar sozinho. Desligar agora?'))
+        j = await api('d' + id);
+      mostrar(j);
+      recado(c, 'Salvo \u2713');
+    } catch (e) { recado(c, 'Não foi salvo.'); falhou(e); }
+    salvar.disabled = false;
+  };
+  $('cards').append(c.el);
+  return c;
+}
+function recado(c, texto) {
+  c.msg.textContent = texto;
+  clearTimeout(c.t);
+  c.t = setTimeout(() => { c.msg.textContent = c.sujo ? 'Alterações não salvas' : ''; }, 4000);
+}
+function mostrar(j) {
+  if (!chave) return;
+  aviso('');
+  if (cards.length !== j.r.length) { $('cards').textContent = ''; cards = j.r.map(criarCard); }
+  j.r.forEach((r, i) => {
+    const c = cards[i], a = r.a.match(/(\d)-(\d\d)(\d\d)-(\d\d)(\d\d)/);
+    c.e = r.e;
+    c.el.classList.toggle('on', r.e === 1);
+    c.st.textContent = c.pulso ? 'Pulso' : r.e ? 'Ligado' : 'Desligado';
+    if (!c.pulso && !c.acao.disabled) c.acao.checked = r.e === 1;
+    c.eraAtiva = a[1] === '1';
+    if (!c.sujo) {                                   /* não atropela quem está editando */
+      c.ativa.checked = c.eraAtiva;
+      c.lig.value = a[2] + ':' + a[3];
+      c.des.value = a[4] + ':' + a[5];
+    }
+  });
+  const re = $('relogio');
+  re.textContent = j.f ? j.t.slice(0, 5) : 'sem hora';
+  re.className = j.f ? '' : 'ruim';
+  re.title = ['Hora não sincronizada', 'Hora acertada pelo navegador', 'Hora sincronizada via NTP'][j.f];
+  /* Sem NTP, o relógio do navegador acerta o do Arduino, no máximo uma vez por hora */
+  if (j.f !== 2 && (!envioHora || Date.now() - envioHora > 3600000)) {
+    envioHora = Date.now();
+    api('t=' + Math.floor(Date.now() / 1000)).then(mostrar).catch(falhou);
+  }
+}
+
+/* ---------- Tema ---------- */
+function aplicarTema(t) {
+  document.documentElement.dataset.theme = t;
+  $('tema').textContent = t === 'dark' ? '\u2600\uFE0E' : '\u263E\uFE0E';
+  $('tema').title = t === 'dark' ? 'Usar tema claro' : 'Usar tema escuro';
+}
+aplicarTema(ler(local, 'tema') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light'));
+$('tema').onclick = () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  aplicarTema(t);
+  guardar(local, 'tema', t);
+};
+
+/* ---------- Início: retoma a sessão desta aba ---------- */
+const salva = ler(sessao, 'chave');
+if (salva) { chave = deHex(salva); entrar(); atualizar(); }
+</script>
+</body>
+</html>
