@@ -65,6 +65,36 @@ static void testeHora() {
   CONFERE(ntpParaUnix(0) == 2085978496UL);
 }
 
+// Sorteia quedas de energia e confere com uma casa imaginária onde a luz não caiu
+static void testeQuedaDeEnergia() {
+  uint32_t semente = 12345;
+  auto sorteia = [&](uint32_t n) { semente = semente * 1664525u + 1013904223u; return (semente >> 8) % n; };
+  const int32_t FUSO = -10800;
+  int divergencias = 0;
+  for (int caso = 0; caso < 20000; caso++) {
+    Agenda a = { 1, (uint8_t)sorteia(24), (uint8_t)sorteia(60), (uint8_t)sorteia(24), (uint8_t)sorteia(60) };
+    if (!agendaValida(a)) continue;
+    bool     gravado = sorteia(2);                       // última mudança antes da queda
+    uint32_t quando  = 1798400000u + sorteia(86400);
+    uint32_t volta   = quando + sorteia(sorteia(2) ? 7200 : 3 * 86400);
+    bool certo = gravado;                                // sem queda: a agenda agiria em cada horário
+    for (uint32_t t = quando + 1; t <= volta; t++) {
+      if (t % 60) continue;
+      uint8_t h, m, s; dividirHora(t, FUSO, h, m, s);
+      if (h == a.hLig && m == a.mLig) certo = true;
+      if (h == a.hDes && m == a.mDes) certo = false;
+    }
+    bool ligar = false, r = gravado;
+    if (agendaMudouDepois(a, volta, FUSO, quando, ligar)) r = ligar;
+    if (r != certo) divergencias++;
+  }
+  CONFERE(divergencias == 0);
+  bool ligar;
+  Agenda off = { 0, 18, 0, 23, 0 }, on = { 1, 18, 0, 23, 0 };
+  CONFERE(!agendaMudouDepois(off, 1798400000u, FUSO, 0, ligar));       // agenda desativada não interfere
+  CONFERE(agendaMudouDepois(on, 1798400000u, FUSO, 0, ligar));         // hora da gravação desconhecida: vale a agenda
+}
+
 static void testeNumeros() {
   uint32_t v;
   CONFERE(lerUint32("0", v) && v == 0);
@@ -107,7 +137,7 @@ static void testeSha() {
 }
 
 int main() {
-  testeAgenda(); testeJanela(); testeMinutos(); testeHora(); testeNumeros(); testeCarimbo(); testeSha();
+  testeAgenda(); testeJanela(); testeMinutos(); testeHora(); testeQuedaDeEnergia(); testeNumeros(); testeCarimbo(); testeSha();
   printf("%d de %d verificacoes passaram\n", total - falhas, total);
   return falhas ? 1 : 0;
 }

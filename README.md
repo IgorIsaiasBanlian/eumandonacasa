@@ -11,19 +11,20 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0--only-2563eb" alt="Licença GPL-3.0-only"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-5.0-16a34a" alt="Versão 5.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-5.1-16a34a" alt="Versão 5.1">
   <img src="https://img.shields.io/badge/Arduino-Uno-00878f?logo=arduino&logoColor=white" alt="Arduino Uno">
   <img src="https://img.shields.io/badge/Ethernet-W5100-475569" alt="Shield Ethernet W5100">
 </p>
 
 <p align="center">
-  <img src="docs/imagens/demo.gif" width="720" alt="Demonstração: login, ligar a Garagem, agendar o Quarto e trocar para o tema escuro">
+  <img src="docs/imagens/demo.gif" width="720" alt="Demonstração: login, ligar a Garagem, agendar o Quarto, escolher como ele volta se faltar energia e trocar para o tema escuro">
 </p>
 
 ## Recursos
 
 - **De 1 a 8 relés**, cada um em modo liga/desliga ou pulso (portão, campainha).
 - **Agendamento diário** por relé, inclusive atravessando a meia-noite. A agenda sobrevive a quedas de energia.
+- **Você escolhe, no painel, como cada relé volta** quando falta energia: desligado ou como estava.
 - **Hora automática** pelos servidores do NTP.br, com o relógio do navegador como reserva.
 - **Login sem enviar a senha:** cada comando é assinado e não pode ser reaproveitado por quem escuta a rede.
 - **Acesso de dentro e de fora de casa**, direto pelo navegador.
@@ -118,11 +119,11 @@ static const Rele RELES[] PROGMEM = {
 
 | Placa | Flash usada | RAM estática |
 | --- | --- | --- |
-| Uno | 28.828 de 32.256 bytes (89%) | 784 de 2.048 bytes |
-| Uno, com `DEBUG_SERIAL 0` | 27.346 de 32.256 bytes (85%) | 601 de 2.048 bytes |
-| Mega | 29.752 de 253.952 bytes (12%) | 820 de 8.192 bytes |
+| Uno | 30.446 de 32.256 bytes (94%) | 789 de 2.048 bytes |
+| Uno, com `DEBUG_SERIAL 0` | 28.984 de 32.256 bytes (90%) | 606 de 2.048 bytes |
+| Mega | 31.398 de 253.952 bytes (12%) | 825 de 8.192 bytes |
 
-Medido com avr-gcc 7.3 e a biblioteca Ethernet 2.0.2. Com 8 relés, o Uno usa cerca de 90% da flash.
+Medido com avr-gcc 7.3 e a biblioteca Ethernet 2.0.2. Com 8 relés, o Uno usa cerca de 95% da flash.
 
 ## Acesso de fora de casa
 
@@ -164,8 +165,9 @@ flowchart LR
     A -- "D9" --> G["Relé Garagem"]
 ```
 
-- **Queda de energia:** os relés voltam desligados. Assim que a hora é acertada, liga os que estão dentro de um período agendado.
-- **Reset pelo botão ou por travamento:** os relés voltam como estavam.
+- **Falta de energia:** cada relé volta desligado (padrão) ou como estava, conforme a opção no painel. O botão de reset conta como falta de energia.
+- **Agenda depois da queda:** com "como estava", vale o que aconteceu por último, a agenda ou o seu comando. Se o horário de desligar passou com a casa sem luz, o relé desliga assim que a placa acerta a hora. Com "desligado", o relé liga se a hora atual estiver dentro do período agendado.
+- **Travamento:** a placa reinicia sozinha, e os relés voltam como estavam, seja qual for a opção.
 - **Salvar uma agenda** já dentro do período liga o relé na hora. Ao desativar uma agenda com o relé ligado, a página pergunta se deve desligá-lo.
 - **Sem internet:** a página continua funcionando na rede local, e o navegador fornece a hora.
 
@@ -180,6 +182,7 @@ Todas as rotas usam `GET` e respondem em JSON (menos a página).
 | `/?status` | Estado dos relés, hora e agendas |
 | `/?l1`, `/?d1` | Liga ou desliga o relé 1 (e assim por diante) |
 | `/?s1=1-1830-2300` | Agenda o relé 1: ativa, liga 18:30, desliga 23:00 |
+| `/?p1=1`, `/?p1=0` | Se faltar energia, o relé 1 volta como estava ou desligado |
 | `/?t=<epoch>` | Acerta a hora, se o NTP não estiver funcionando |
 
 Da terceira linha em diante, o comando precisa terminar com `&n=<sessão>&c=<instante>&k=<assinatura>`. A chave é o SHA-256 de `usuario:senha`, reaplicado até somar 256 vezes. A assinatura são os 32 primeiros dígitos hexadecimais do HMAC-SHA256 de `sessão:instante:comando`.
@@ -218,7 +221,8 @@ g++ -std=gnu++11 -o teste testes/teste_logica.cpp && ./teste
 
 | Versão | Destaques |
 | --- | --- |
-| **5.0** (atual) | Comandos assinados, até 8 relés, recuperação de travamentos, agenda mais confiável, página comprimida |
+| **5.1** (atual) | Escolha, no painel, de como cada relé volta quando falta energia |
+| 5.0 | Comandos assinados, até 8 relés, recuperação de travamentos, agenda mais confiável, página comprimida |
 | 4.0 | Agendamento, hora por NTP, token em todos os comandos |
 | 3.0 | Interface nova embutida no Arduino, login, tema escuro |
 | 2.1 (legado) | Base original, com CSS, JS e imagens hospedados à parte |

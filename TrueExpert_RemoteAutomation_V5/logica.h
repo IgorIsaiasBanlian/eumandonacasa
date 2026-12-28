@@ -94,6 +94,25 @@ static inline void dividirHora(uint32_t utc, int32_t fusoSeg, uint8_t& h, uint8_
   s = (uint8_t)(sd % 60UL);
 }
 
+/*
+ * A energia voltou e o relé retomou o estado gravado em "utcGravado". A agenda
+ * teria mudado esse estado depois disso, enquanto a placa estava desligada?
+ * Se sim, "ligar" diz como o relé deveria estar agora.
+ */
+static inline bool agendaMudouDepois(const Agenda& a, uint32_t utcAgora, int32_t fusoSeg,
+                                     uint32_t utcGravado, bool& ligar) {
+  if (!a.ativo) return false;
+  uint8_t h, m, s;
+  dividirHora(utcAgora, fusoSeg, h, m, s);
+  uint16_t agora = minutosDoDia(h, m);
+  uint16_t lig   = minutosDoDia(a.hLig, a.mLig);
+  uint16_t des   = minutosDoDia(a.hDes, a.mDes);
+  ligar = dentroDaJanela(agora, lig, des);
+  uint16_t evento = ligar ? lig : des;                // último horário que já passou
+  uint32_t passou = ((agora + MINUTOS_POR_DIA - evento) % MINUTOS_POR_DIA) * 60UL + s;
+  return utcGravado < utcAgora - passou;
+}
+
 // Segundos do NTP (desde 1900) → epoch Unix. A conta é sem sinal de propósito:
 // em 07/02/2036 o contador do NTP volta a zero e o resultado continua certo.
 static inline uint32_t ntpParaUnix(uint32_t seg1900) {

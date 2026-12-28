@@ -1,5 +1,5 @@
 /*
- * True eXpert Remote Automation V5.0
+ * True eXpert Remote Automation V5.1
  *
  * Copyright (C) 2026 Igor Isaias Banlian
  * SPDX-License-Identifier: GPL-3.0-only
@@ -110,6 +110,11 @@ static const uint8_t  NTP_DESISTE       = 60;          // ~1 h sem resposta: ace
 static const int     EEPROM_CONFIG   = 0;
 static const int     EEPROM_PARTIDAS = 64;             // quantas vezes a placa já ligou
 static const uint8_t EEPROM_MAGIC    = 0xA7;
+static const int     EEPROM_VOLTA    = 72;             // 1 byte por relé: a escolha do painel
+static const int     EEPROM_ESTADOS  = 80;             // 5 bytes por relé: EstadoSalvo
+static const uint8_t COMO_ESTAVA     = 0xA1;           // outro valor = volta desligado
+static const uint8_t SALVO_DESLIGADO = 0xB0;
+static const uint8_t SALVO_LIGADO    = 0xB1;
 
 // ─── Conferências em tempo de compilação ─────────────────────────────────────
 static_assert(!textoIgual(SENHA, "troque-esta-senha"), "Troque a SENHA no segredos.h.");
@@ -137,9 +142,12 @@ enum Acesso    : uint8_t { ACESSO_OK, ACESSO_NEGADO, ACESSO_VENCIDO, ACESSO_BLOQ
 struct ConfigAgenda { uint8_t magic; Agenda ag[NUM_RELES]; };
 static_assert(sizeof(ConfigAgenda) <= 64, "A agenda invadiria outra area da EEPROM.");
 
-// Fica fora da área zerada no boot: sobrevive a um reset (watchdog ou botão), mas
-// não a uma queda de energia. Assim um reset não desliga o que estava ligado nem
-// repete um pulso que já foi dado.
+// Último estado de um relé que "volta como estava", e quando ele foi definido
+struct EstadoSalvo { uint8_t marca; uint32_t quando; };   // quando = 0: hora desconhecida
+
+// Fica fora da área zerada no boot: sobrevive a um reset, mas não à falta de
+// energia. Assim, se o watchdog reiniciar a placa, ela não desliga o que estava
+// ligado nem repete um pulso que já foi dado.
 struct Memoria { uint16_t marca; uint8_t ligados; uint16_t ultimoMinuto; uint8_t soma; };
 static Memoria mem __attribute__((section(".noinit")));
 static const uint16_t MEMORIA_MARCA = 0x5E50;
@@ -159,6 +167,7 @@ static uint32_t epochBase       = 0;       // segundos UTC no último acerto
 static uint32_t millisBase      = 0;       // millis() no último acerto
 static uint8_t  fonteHora       = FONTE_NENHUMA;
 static bool     janelaInicialAplicada = false;
+static uint8_t  comandadosSemHora     = 0;   // relés comandados antes de saber a hora
 static uint32_t ultimaChecagemAgenda  = 0;
 
 static EthernetUDP udp;
@@ -233,10 +242,6 @@ void setup() {
   carregarConfig();
   prepararLogin();
 
-  // O cartão SD do shield divide o barramento SPI com o W5100: mantém desligado
-  pinMode(4, OUTPUT);
-  digitalWrite(4, HIGH);
-
   byte mac[] = { REDE_MAC };
   IPAddress ip(REDE_IP), gateway(REDE_GATEWAY), mascara(REDE_MASCARA);
   Ethernet.begin(mac, ip, gateway, gateway, mascara);     // mac, ip, DNS, gateway, máscara
@@ -272,13 +277,65 @@ static uint8_t somaMemoria() {
   return (uint8_t)(0xA5 ^ mem.ligados ^ (mem.ultimoMinuto >> 8) ^ mem.ultimoMinuto);
 }
 
+/*
+ * O watchdog reinicia só o processador, e o W5100 continua com o IP que demos a
+ * ele. Já a falta de energia e o botão de reset apagam o W5100 também. Serve para
+ * separar os dois casos, porque a RAM pode resistir a uma queda de poucos segundos.
+ */
+static bool shieldContinuouLigado() {
+  // O cartão SD do shield divide o barramento SPI com o W5100: mantém desligado
+  digitalWrite(4, HIGH);
+  pinMode(4, OUTPUT);
+  digitalWrite(10, HIGH);
+  pinMode(10, OUTPUT);
+  SPI.begin();
+  const uint8_t meuIP[4] = { REDE_IP };
+  bool igual = true;
+  for (uint8_t i = 0; i < 4; i++) {
+    SPI.beginTransaction(SPISettings(4000000, MSBFIRST, SPI_MODE0));
+    digitalWrite(10, LOW);
+    SPI.transfer(0x0F);              // leitura
+    SPI.transfer(0x00);
+    SPI.transfer(0x0F + i);          // registradores SIPR0 a SIPR3: o IP da placa
+    if (SPI.transfer(0) != meuIP[i]) igual = false;
+    digitalWrite(10, HIGH);
+    SPI.endTransaction();
+  }
+  return igual;
+}
+
+static bool voltaComoEstava(uint8_t i) {
+  return !relePulso(i) && EEPROM.read(EEPROM_VOLTA + i) == COMO_ESTAVA;
+}
+
+static EstadoSalvo lerEstadoSalvo(uint8_t i) {
+  EstadoSalvo e;
+  EEPROM.get(EEPROM_ESTADOS + i * (int)sizeof(e), e);
+  if (e.marca != SALVO_LIGADO && e.marca != SALVO_DESLIGADO) e = { SALVO_DESLIGADO, 0 };
+  return e;
+}
+
+// Só grava para quem pediu para voltar como estava: poupa a EEPROM
+static void salvarEstado(uint8_t i) {
+  if (!voltaComoEstava(i)) return;
+  EstadoSalvo e = { releLigado(i) ? SALVO_LIGADO : SALVO_DESLIGADO,
+                    fonteHora == FONTE_NENHUMA ? 0 : agoraUTC() };
+  EEPROM.put(EEPROM_ESTADOS + i * (int)sizeof(e), e);
+}
+
 void prepararReles() {
-  if (mem.marca != MEMORIA_MARCA || mem.soma != somaMemoria()) {   // ligou da tomada
+  bool memoriaIntacta = mem.marca == MEMORIA_MARCA && mem.soma == somaMemoria();
+  if (!memoriaIntacta) {
     mem.marca        = MEMORIA_MARCA;
-    mem.ligados      = 0;
     mem.ultimoMinuto = MINUTO_NENHUM;
-  } else {
-    janelaInicialAplicada = true;    // foi só um reset: o estado guardado já é o certo
+  }
+  if (shieldContinuouLigado() && memoriaIntacta) {
+    janelaInicialAplicada = true;    // foi só um travamento: o estado guardado já é o certo
+  } else {                           // faltou energia: vale a escolha feita no painel
+    mem.ligados = 0;
+    for (uint8_t i = 0; i < NUM_RELES; i++) {
+      if (voltaComoEstava(i) && lerEstadoSalvo(i).marca == SALVO_LIGADO) mem.ligados |= (1 << i);
+    }
   }
   for (uint8_t i = 0; i < NUM_RELES; i++) {
     if (relePulso(i)) mem.ligados &= ~(1 << i);        // relé de pulso nunca fica ligado
@@ -305,6 +362,8 @@ void comandarRele(uint8_t i, bool ligar) {
   if (ligar) mem.ligados |= (1 << i);
   else       mem.ligados &= ~(1 << i);
   mem.soma = somaMemoria();
+  if (fonteHora == FONTE_NENHUMA) comandadosSemHora |= (1 << i);
+  salvarEstado(i);
   DBGLN(ligar ? F(": ligado") : F(": desligado"));
 }
 
@@ -338,6 +397,15 @@ void aplicarJanela(uint8_t i) {
   }
 }
 
+// A energia voltou e agora sabemos a hora: o que a agenda faria com este relé?
+static void retomarAgenda(uint8_t i) {
+  bool ligar;
+  if (!voltaComoEstava(i)) aplicarJanela(i);
+  else if (agendaMudouDepois(cfg.ag[i], agoraUTC(), FUSO_SEGUNDOS, lerEstadoSalvo(i).quando, ligar)) {
+    comandarRele(i, ligar);
+  }
+}
+
 void verificarAgenda() {
   if (fonteHora == FONTE_NENHUMA || millis() - ultimaChecagemAgenda < 500) return;
   ultimaChecagemAgenda = millis();
@@ -368,13 +436,17 @@ uint32_t agoraUTC() {
 }
 
 void definirHora(uint32_t utc, uint8_t fonte) {
+  bool primeira = fonteHora == FONTE_NENHUMA;
   epochBase  = utc;
   millisBase = millis();
   fonteHora  = fonte;
-  if (!janelaInicialAplicada) {      // voltou a energia no meio de um período: retoma
-    janelaInicialAplicada = true;
-    for (uint8_t i = 0; i < NUM_RELES; i++) aplicarJanela(i);
+  if (!primeira) return;
+  for (uint8_t i = 0; i < NUM_RELES; i++) {
+    // Quem já recebeu um comando desde que a placa ligou fica como a pessoa deixou
+    if (comandadosSemHora & (1 << i)) salvarEstado(i);
+    else if (!janelaInicialAplicada)  retomarAgenda(i);
   }
+  janelaInicialAplicada = true;
 }
 
 // Máquina de dois passos: pede a hora e, nas voltas seguintes do loop, vê se chegou
@@ -657,6 +729,7 @@ static void enviarEstado(Saida& o) {
     }
     o.print(F("\",\"m\":"));     o.print(relePulso(i) ? 1 : 0);
     o.print(F(",\"e\":"));       o.print(releLigado(i) ? 1 : 0);
+    o.print(F(",\"p\":"));       o.print(voltaComoEstava(i) ? 1 : 0);
     o.print(F(",\"a\":\""));     o.print(a.ativo);
     o.print('-'); dois(o, a.hLig); dois(o, a.mLig);
     o.print('-'); dois(o, a.hDes); dois(o, a.mDes);
@@ -694,6 +767,13 @@ static bool executar(const char* cmd) {
   if (cmd[0] == 's' && cmd[2] == '=' && parseAgenda(cmd + 3, cfg.ag[i])) {
     EEPROM.put(EEPROM_CONFIG, cfg);
     aplicarJanela(i);                            // já está no período? liga agora
+    salvarEstado(i);
+    return true;
+  }
+  // Se faltar energia: p1=0 volta desligado, p1=1 volta como estava
+  if (cmd[0] == 'p' && cmd[2] == '=' && (cmd[3] == '0' || cmd[3] == '1') && cmd[4] == '\0' && !relePulso(i)) {
+    EEPROM.update(EEPROM_VOLTA + i, cmd[3] == '1' ? COMO_ESTAVA : 0);
+    salvarEstado(i);
     return true;
   }
   return false;

@@ -63,6 +63,8 @@ h2{font-size:1rem;font-weight:600;color:var(--txt2);letter-spacing:.06em;text-tr
 .horas{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:12px}
 .horas label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:.75rem;color:var(--txt2)}
 .horas input{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;font-size:.95rem;color:var(--txt);min-width:0;width:100%}
+.volta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding-top:14px;border-top:1px solid var(--border);font-size:.8rem;color:var(--txt2)}
+.volta select{font-family:inherit;font-size:.85rem;background:var(--bg);color:var(--txt);border:1px solid var(--border);border-radius:8px;padding:7px 8px}
 .msg{font-size:.75rem;color:var(--txt2);margin-top:6px;min-height:16px;text-align:center}
 footer{padding:16px 20px;text-align:center;font-size:.75rem;color:var(--txt2);border-top:1px solid var(--border)}
 @media(max-width:380px){header{padding:0 14px}main{padding:20px 14px}.card{padding:18px}}
@@ -73,7 +75,7 @@ footer{padding:16px 20px;text-align:center;font-size:.75rem;color:var(--txt2);bo
 <div id="login">
 <form id="form">
 <h1>&#128274; Automação</h1>
-<p>Eu Mando na Casa &mdash; v5.0</p>
+<p>Eu Mando na Casa &mdash; v5.1</p>
 <div class="field"><label for="usuario">Usuário</label><input id="usuario" autocomplete="username" autocapitalize="none" placeholder="seu usuário" required></div>
 <div class="field"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" placeholder="sua senha" required></div>
 <button class="btn" id="entrar">Entrar</button>
@@ -272,6 +274,17 @@ function criarCard(r, i) {
     c.acao,
     novo('div', {className: 'agenda'}, novo('label', {}, 'Agendamento', c.ativa), horas, salvar, c.msg));
 
+  if (!pulso) {
+    c.volta = novo('select', {}, novo('option', {value: 0}, 'desligado'), novo('option', {value: 1}, 'como estava'));
+    c.el.append(novo('label', {className: 'volta'}, 'Se faltar energia, voltar', c.volta));
+    c.volta.onchange = async () => {
+      c.volta.disabled = true;
+      try { mostrar(await api('p' + id + '=' + c.volta.value)); recado(c, 'Salvo \u2713'); }
+      catch (e) { c.volta.value = c.p; recado(c, 'Não foi salvo.'); falhou(e); }
+      c.volta.disabled = false;
+    };
+  }
+
   c.acao.onclick = async () => {
     const ligar = pulso || c.acao.checked;
     c.acao.disabled = true;
@@ -319,6 +332,8 @@ function mostrar(j) {
     c.el.classList.toggle('on', r.e === 1);
     c.st.textContent = c.pulso ? 'Pulso' : r.e ? 'Ligado' : 'Desligado';
     if (!c.pulso && !c.acao.disabled) c.acao.checked = r.e === 1;
+    c.p = r.p;
+    if (c.volta && !c.volta.disabled && +c.volta.value !== r.p) c.volta.value = r.p;
     c.eraAtiva = a[1] === '1';
     if (!c.sujo) {                                   /* não atropela quem está editando */
       c.ativa.checked = c.eraAtiva;
