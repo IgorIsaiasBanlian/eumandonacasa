@@ -1,0 +1,8 @@
+segredos.h
+build/
+*.hex
+*.elf
+/teste
+.DS_Store
+Thumbs.db
+.vscode/
