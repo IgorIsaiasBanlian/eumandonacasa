@@ -1,5 +1,12 @@
 /*
  * True eXpert Remote Automation V4.0
+ *
+ * Copyright (C) 2026 Igor Isaias Banlian
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * Este programa é software livre: você pode redistribuí-lo e/ou modificá-lo sob
+ * os termos da GNU General Public License, versão 3, publicada pela Free Software
+ * Foundation. É distribuído SEM NENHUMA GARANTIA. Veja o arquivo LICENSE.
  * ─────────────────────────────────────────────────────────────────────────────
  * Servidor web embarcado com controle de dois relés (pinos D8 e D9).
  * Front-end servido diretamente pelo Arduino com suporte a:
