@@ -1,0 +1,46 @@
+name: Compilar e testar
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes da lógica
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Página comprimida em dia
+        run: python3 ferramentas/gerar_pagina.py --conferir
+      - name: Agenda, hora e assinatura
+        run: |
+          g++ -std=gnu++11 -Wall -Wextra -fsanitize=address,undefined -o teste testes/teste_logica.cpp
+          ./teste
+
+  sketch:
+    name: ${{ matrix.sketch }} (${{ matrix.placa }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { sketch: TrueExpert_RemoteAutomation_V5, placa: uno }
+          - { sketch: TrueExpert_RemoteAutomation_V5, placa: mega }
+          - { sketch: TrueExpert_RemoteAutomation_V4, placa: uno }
+          - { sketch: TrueExpert_RemoteAutomation_V3, placa: uno }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Instalar núcleo AVR e biblioteca Ethernet
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+          arduino-cli lib install Ethernet
+      - name: Criar um segredos.h só para a compilação
+        if: matrix.sketch == 'TrueExpert_RemoteAutomation_V5'
+        run: sed 's/troque-esta-senha/senha-de-teste-do-ci/' ${{ matrix.sketch }}/segredos.exemplo.h > ${{ matrix.sketch }}/segredos.h
+      - name: Compilar
+        run: arduino-cli compile --fqbn arduino:avr:${{ matrix.placa }} ${{ matrix.sketch }}
